@@ -47,6 +47,23 @@ El panel abre en `http://localhost:5173`.
 
 Para que los datos sean reales, tener Budget Manager y Landing CRM corriendo antes de abrir el Dashboard. Si alguna API no está disponible, el panel muestra `—` en las métricas que dependen de ella sin romper la pantalla.
 
+## Levantar el ecosistema completo (4 servicios)
+
+Si los cuatro repositorios (`genius-landings`, `genius-crm`, `genius-budget-manager` y `genius-dashboard`) están clonados al mismo nivel, ejecutá el script unificado desde la raíz de `genius-dashboard`:
+
+```powershell
+.\scripts\start-all.ps1
+```
+
+El script levanta en paralelo:
+
+- Landings: `http://127.0.0.1:5500`
+- CRM: `http://localhost:3000`
+- Budget Manager: `http://localhost:8080`
+- Dashboard: `http://localhost:5173`
+
+Para detener los cuatro servicios, presioná `Ctrl+C`.
+
 ## Cómo navegar el panel
 
 1. Abrir `http://localhost:5173` en el navegador.
