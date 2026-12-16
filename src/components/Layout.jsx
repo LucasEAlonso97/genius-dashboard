@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useState } from 'react'
 
@@ -19,9 +20,9 @@ export default function Layout() {
       <aside className={`sidebar ${isMenuOpen ? 'is-open' : ''}`}>
         <div className="sidebar-brand">Genius</div>
         <nav>
-          <NavLink to="/" end>Dashboard</NavLink>
-          <NavLink to="/campaigns">Campañas</NavLink>
-          <NavLink to="/landings">Landings</NavLink>
+          <NavLink to="/" end onClick={closeMenu}>Dashboard</NavLink>
+          <NavLink to="/campaigns" onClick={closeMenu}>Campañas</NavLink>
+          <NavLink to="/landings" onClick={closeMenu}>Landings</NavLink>
         </nav>
         <div className='menu-close'>
         <button type="button" onClick={closeLateralMenu}  className="menu-close-btn">
@@ -32,6 +33,9 @@ export default function Layout() {
         </button>
         </div>
       </aside>
+
+      {menuOpen && <div className="sidebar-backdrop" onClick={closeMenu} />}
+
       <div className="main-area">
         <div className="header-genius">
           <header className="topbar">Genius Agency — Panel interno</header>

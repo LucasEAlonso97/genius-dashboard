@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getLandings } from '../services/landingCrmApi'
+import { getLandings, getLeads } from '../services/landingCrmApi'
 import ClientFilter from '../components/ClientFilter'
 
 const LANDINGS_BASE_URL = 'http://localhost:5500'
@@ -37,7 +37,6 @@ function buildFullUrl(pathOrUrl) {
 }
 
 function getLandingUrl(landing) {
-  // 1. Si el CRM ya manda una URL o ruta directa, la usamos tal cual
   const directField =
     landing.url ??
     landing.landingUrl ??
@@ -51,7 +50,6 @@ function getLandingUrl(landing) {
   const clientKey = toSlug(landing.client ?? '')
   const folder = CLIENT_FOLDER_MAP[clientKey]
 
-  // 2. Si el CRM manda un slug (ej: "nueva-promo" o "suenosimple/nueva-promo.html")
   if (landing.slug) {
     if (landing.slug.includes('/') || landing.slug.endsWith('.html')) {
       return buildFullUrl(landing.slug)
@@ -64,7 +62,6 @@ function getLandingUrl(landing) {
     }
   }
 
-  // 3. Coincidencia por nombre conocido
   const rawTitle = landing.name ?? landing.title ?? ''
   const normalizedTitle = toSlug(rawTitle).replace(/-/g, ' ')
   const matched = LANDING_ROUTES.find(item => normalizedTitle.includes(item.match))
@@ -72,7 +69,6 @@ function getLandingUrl(landing) {
     return `${LANDINGS_BASE_URL}${matched.path}`
   }
 
-  // 4. Fallback al index.html de la carpeta del cliente si existe
   if (folder) {
     return `${LANDINGS_BASE_URL}/${folder}/index.html`
   }
@@ -81,73 +77,134 @@ function getLandingUrl(landing) {
 }
 
 const STATUS_BADGE = {
+  active:   'badge-active',
   activa:   'badge-active',
+  closed:   'badge-closed',
   inactiva: 'badge-closed',
+  draft:    'badge-draft',
   borrador: 'badge-draft',
 }
 
 export default function Landings() {
   const [landings, setLandings] = useState([])
+  const [leads, setLeads]       = useState([])
+  const [clients, setClients]   = useState([])
   const [client, setClient]     = useState('')
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
 
   useEffect(() => {
-    getLandings()
-      .then(setLandings)
-      .catch(setError)
-      .finally(() => setLoading(false))
-  }, [])
+    let cancelled = false
+    setLoading(true)
+    setError(null)
 
-  const clients = useMemo(() => {
-    const names = landings.map(item => item.client).filter(Boolean)
-    return [...new Set(names)].sort()
+    const params = client ? { client } : {}
+
+    Promise.all([getLandings(params), getLeads(params)])
+      .then(([landingList, leadList]) => {
+        if (cancelled) return
+        setLandings(landingList)
+        setLeads(leadList)
+
+        // Mantener el listado completo de clientes en el selector aunque se filtre por uno
+        if (!client) {
+          const names = [...new Set(landingList.map(item => item.client).filter(Boolean))].sort()
+          setClients(names)
+        }
+      })
+      .catch(err => {
+        if (!cancelled) setError(err)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [client])
+
+  const landingMap = useMemo(() => {
+    const map = {}
+    for (const l of landings) {
+      map[l.id] = l
+    }
+    return map
   }, [landings])
 
-  const filteredLandings = client
-    ? landings.filter(l => l.client === client)
-    : landings
-
-  if (loading) return <p className="state-msg">Cargando landings...</p>
+  if (loading) return <p className="state-msg">Cargando landings y leads...</p>
   if (error)   return <p className="state-msg error">Error: {error.message}</p>
 
   return (
     <main className="page">
       <h1>Landings</h1>
 
-      {/* TODO GD-F03: agregar columna de conteo de leads por landing */}
       <ClientFilter clients={clients} value={client} onChange={setClient} />
 
-      <div className="item-list">
-        {filteredLandings.length === 0 && <p className="state-msg">No hay landings registradas.</p>}
-        {filteredLandings.map(l => {
-          const title = l.name ?? l.title
-          const url = getLandingUrl(l)
+      <section>
+        <h2>Landings ({landings.length})</h2>
+        <div className="item-list">
+          {landings.length === 0 && <p className="state-msg">No hay landings registradas.</p>}
+          {landings.map(l => {
+            const title = l.name ?? l.title
+            const url = getLandingUrl(l)
+            const leadCount = leads.filter(lead => lead.landingId === l.id).length
 
-          return (
-            <div key={l.id} className="item-card">
-              <div>
-                <div className="item-name">
-                  {url ? (
-                    <a href={url} target="_blank" rel="noreferrer" className="landing-link">
-                      {title}
-                    </a>
-                  ) : (
-                    title
-                  )}
+            return (
+              <div key={l.id} className="item-card">
+                <div>
+                  <div className="item-name">
+                    {url ? (
+                      <a href={url} target="_blank" rel="noreferrer" className="landing-link">
+                        {title}
+                      </a>
+                    ) : (
+                      title
+                    )}
+                  </div>
+                  <div className="item-meta">
+                    {l.client} · Template: {l.template ?? l.templateId} · {leadCount} {leadCount === 1 ? 'lead' : 'leads'}
+                  </div>
                 </div>
-                <div className="item-meta">{l.client} · Template: {l.template}</div>
+                <div style={{ textAlign: 'right' }}>
+                  <span className={`badge ${STATUS_BADGE[l.status] ?? 'badge-draft'}`}>
+                    {l.status}
+                  </span>
+                </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <span className={`badge ${STATUS_BADGE[l.status] ?? 'badge-draft'}`}>
-                  {l.status}
-                </span>
-                {/* TODO GD-F03: mostrar l.leadCount aquí */}
+            )
+          })}
+        </div>
+      </section>
+
+      <section>
+        <h2>Leads ({leads.length})</h2>
+        <div className="item-list">
+          {leads.length === 0 && (
+            <p className="state-msg">No hay leads registrados{client ? ` para ${client}` : ''}.</p>
+          )}
+          {leads.map(lead => {
+            const landing = landingMap[lead.landingId]
+            const landingName = landing ? (landing.name ?? landing.title) : `Landing #${lead.landingId}`
+
+            return (
+              <div key={lead.id} className="item-card">
+                <div>
+                  <div className="item-name">{lead.name}</div>
+                  <div className="item-meta">
+                    {lead.email} · {landingName}{landing?.client ? ` (${landing.client})` : ''}
+                  </div>
+                </div>
+                {lead.createdAt && (
+                  <div className="item-meta">
+                    {new Date(lead.createdAt).toLocaleDateString('es-AR')}
+                  </div>
+                )}
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      </section>
     </main>
   )
 }
