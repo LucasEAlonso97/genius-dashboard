@@ -25,7 +25,7 @@ try {
   Write-Host "==========================================================" -ForegroundColor Cyan
   Write-Host " ▶ LANDINGS:  http://localhost:5500/suenosimple/dia-de-la-madre.html" -ForegroundColor Yellow
   Write-Host " ▶ CRM API:   http://localhost:3000  |  http://localhost:3000/api-docs" -ForegroundColor Yellow
-  Write-Host " ▶ BUDGET:    http://localhost:8080" -ForegroundColor Yellow
+  Write-Host " ▶ BUDGET:    http://localhost:8080/swagger-ui.html" -ForegroundColor Yellow
   Write-Host " ▶ DASHBOARD: http://localhost:5173" -ForegroundColor Yellow
   Write-Host "==========================================================" -ForegroundColor Cyan
   Write-Host " Presiona Ctrl+C para detener todo.`n" -ForegroundColor Green
