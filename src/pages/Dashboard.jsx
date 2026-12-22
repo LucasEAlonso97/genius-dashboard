@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCampaigns } from '../services/budgetManagerApi'
-import { getLandings, getLandingLeads, getDiscountCodesSummary } from '../services/landingCrmApi'
+import { getLandings, getLandingLeads, getDiscountCodesSummary,getNotifications,markNotificationAsRead} from '../services/landingCrmApi'
 import ClientFilter from '../components/ClientFilter'
+import Notification from '../components/Notification'
 
 const sum = (items, key) => items.reduce((total, item) => total + (Number(item[key]) || 0), 0)
 const formatMoney = value => `$${value.toLocaleString('es-AR')}`
 const formatPercent = value => `${(value)}%`
-const emptySummary = { totalEmitidos: 0, totalCanjeados: 0, tasaCanje: 0 }
+const emptySummary = {total:0,redeemed:0,redemptionRate:0};
 
 export default function Dashboard() {
 
@@ -17,7 +18,30 @@ export default function Dashboard() {
   const [error, setError]         = useState(null)
   const [discountCodesSummary,setDiscountCodesSummary] = useState(emptySummary)
   const [loadingDiscounts, setLoadingDiscounts] = useState(true)
-
+  const [notification,setNotification] = useState([])
+  
+    useEffect(()=>{
+        async function loadNotifications(){
+          try {
+            const resp = await getNotifications({unreadOnly:true,client:client})
+            setNotification(resp);
+          } catch (error) {
+            console.log(error);
+          }
+        }
+        loadNotifications();
+    },[client])
+    
+    async function markNotifications(){
+        try {
+          const markNotificationList = await Promise.allSettled(notification.map(n=>markNotificationAsRead(n.id)))
+          setNotification([])
+          return {totalRead:markNotificationList.length}
+        } catch (error) {
+          console.log(error)
+        }
+    }
+  
   useEffect(() => {
     async function load() {
       try {
@@ -114,7 +138,7 @@ export default function Dashboard() {
       <h1>Dashboard</h1>
 
       <ClientFilter clients={clients} value={client} onChange={setClient} />
-
+      <Notification notification={notification} onClick={markNotifications}/>
       <section>
         <h2>Campañas</h2>
         <div className="kpi-grid">

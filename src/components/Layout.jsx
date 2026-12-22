@@ -1,10 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useState } from 'react'
 
+
 export default function Layout() {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false) // Estado para la visualizacion del menu lateral responsive en anchos pequeños
-
+  
+  
   const openLateralMenu = () => {
     setIsMenuOpen(true)
   }
